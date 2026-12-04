@@ -1,5 +1,5 @@
 // ==================== CONEXIÓN A BACKEND SPRING BOOT + JWT ====================
-const API_BASE = '/api';
+const API_BASE = 'https://reportescosechav2.onrender.com/api';
 let _cacheMaestros = null;
 const DEMO_DB_KEY = 'reportes_demo_db_v1';
 const SESSION_AUTH_KEY = 'reportes_session_authenticated';
@@ -400,7 +400,7 @@ async function httpRequest(method, path, body = null, includeAuthorization = tru
     const token = includeAuthorization ? getJwtToken() : '';
     if (token) headers['Authorization'] = 'Bearer ' + token;
 
-    const opts = { method, headers, credentials: 'same-origin' };
+    const opts = { method, headers, credentials: 'include' };
     if (body !== null) opts.body = JSON.stringify(body);
 
     const res = await fetch(API_BASE + path, opts);
