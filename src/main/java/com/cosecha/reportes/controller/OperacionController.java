@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 @RestController
@@ -144,7 +143,8 @@ public class OperacionController {
         String tipoValidado = validarTipoReporte(tipo);
         Usuario u = getUsuarioActual(auth);
         return ResponseEntity
-                .ok(operacionService.guardarReporte(u, tipoValidado, req.getFecha(), req.getFilas(), req.getUsuarioId()));
+                .ok(operacionService.guardarReporte(u, tipoValidado, req.getFecha(), req.getFilas(),
+                        req.getUsuarioId()));
     }
 
     // ==================== DTOs INTERNOS ====================

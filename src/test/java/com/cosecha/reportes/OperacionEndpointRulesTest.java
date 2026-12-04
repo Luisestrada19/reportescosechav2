@@ -18,7 +18,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -36,79 +35,78 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class OperacionEndpointRulesTest {
 
-    private static final String ERROR_TIPO =
-            "Tipo de reporte inválido. Tipos permitidos: ajuste, proyeccion, kg_final.";
+        private static final String ERROR_TIPO = "Tipo de reporte inválido. Tipos permitidos: ajuste, proyeccion, kg_final.";
 
-    @Mock
-    private TareoRepository tareoRepo;
-    @Mock
-    private AsistenciaRepository asistenciaRepo;
-    @Mock
-    private AlmuerzoDiarioRepository almuerzoRepo;
-    @Mock
-    private ReporteCosechaRepository reporteRepo;
-    @Mock
-    private MaestroPersonalRepository personalRepo;
-    @Mock
-    private OperacionService controllerService;
-    @Mock
-    private UsuarioRepository usuarioRepo;
+        @Mock
+        private TareoRepository tareoRepo;
+        @Mock
+        private AsistenciaRepository asistenciaRepo;
+        @Mock
+        private AlmuerzoDiarioRepository almuerzoRepo;
+        @Mock
+        private ReporteCosechaRepository reporteRepo;
+        @Mock
+        private MaestroPersonalRepository personalRepo;
+        @Mock
+        private OperacionService controllerService;
+        @Mock
+        private UsuarioRepository usuarioRepo;
 
-    @InjectMocks
-    private OperacionService operacionService;
-    @InjectMocks
-    private OperacionController operacionController;
+        @InjectMocks
+        private OperacionService operacionService;
+        @InjectMocks
+        private OperacionController operacionController;
 
-    @Test
-    void obtenerAlmuerzosSiempreFiltraPorFechaYUsuarioActual() {
-        LocalDate fecha = LocalDate.of(2026, 12, 3);
-        List<AlmuerzoDiario> filas = List.of();
-        List<String> roles = List.of("admin", "auxiliar", "supervisor");
+        @Test
+        void obtenerAlmuerzosSiempreFiltraPorFechaYUsuarioActual() {
+                LocalDate fecha = LocalDate.of(2026, 12, 3);
+                List<AlmuerzoDiario> filas = List.of();
+                List<String> roles = List.of("admin", "auxiliar", "supervisor");
 
-        for (int i = 0; i < roles.size(); i++) {
-            Long usuarioId = (long) i + 1;
-            Usuario usuario = Usuario.builder().id(usuarioId).rol(roles.get(i)).build();
-            when(almuerzoRepo.findByFechaAndUsuarioId(fecha, usuarioId)).thenReturn(filas);
+                for (int i = 0; i < roles.size(); i++) {
+                        Long usuarioId = (long) i + 1;
+                        Usuario usuario = Usuario.builder().id(usuarioId).rol(roles.get(i)).build();
+                        when(almuerzoRepo.findByFechaAndUsuarioId(fecha, usuarioId)).thenReturn(filas);
 
-            assertSame(filas, operacionService.obtenerAlmuerzos(fecha, usuario));
+                        assertSame(filas, operacionService.obtenerAlmuerzos(fecha, usuario));
+                }
+
+                verify(almuerzoRepo).findByFechaAndUsuarioId(fecha, 1L);
+                verify(almuerzoRepo).findByFechaAndUsuarioId(fecha, 2L);
+                verify(almuerzoRepo).findByFechaAndUsuarioId(fecha, 3L);
+                verify(almuerzoRepo, never()).findByFecha(fecha);
         }
 
-        verify(almuerzoRepo).findByFechaAndUsuarioId(fecha, 1L);
-        verify(almuerzoRepo).findByFechaAndUsuarioId(fecha, 2L);
-        verify(almuerzoRepo).findByFechaAndUsuarioId(fecha, 3L);
-        verify(almuerzoRepo, never()).findByFecha(fecha);
-    }
+        @Test
+        void tiposDeReporteSeNormalizanSinDistinguirMayusculas() {
+                LocalDate fecha = LocalDate.of(2026, 12, 3);
+                when(reporteRepo.findByTipoAndFechaAndUsuarioId("ajuste", fecha, 7L)).thenReturn(Optional.empty());
 
-    @Test
-    void tiposDeReporteSeNormalizanSinDistinguirMayusculas() {
-        LocalDate fecha = LocalDate.of(2026, 12, 3);
-        when(reporteRepo.findByTipoAndFechaAndUsuarioId("ajuste", fecha, 7L)).thenReturn(Optional.empty());
+                assertEquals(Optional.empty(), operacionService.obtenerReporte("AJUSTE", fecha, 7L));
+                verify(reporteRepo).findByTipoAndFechaAndUsuarioId("ajuste", fecha, 7L);
+        }
 
-        assertEquals(Optional.empty(), operacionService.obtenerReporte("AJUSTE", fecha, 7L));
-        verify(reporteRepo).findByTipoAndFechaAndUsuarioId("ajuste", fecha, 7L);
-    }
+        @Test
+        void tipoInvalidoSeRechazaEnControllerYEnTodosLosMetodosDeServicio() {
+                IllegalArgumentException controllerError = assertThrows(IllegalArgumentException.class,
+                                () -> operacionController.obtenerReporte("otro", null, null, null));
+                assertEquals(ERROR_TIPO, controllerError.getMessage());
 
-    @Test
-    void tipoInvalidoSeRechazaEnControllerYEnTodosLosMetodosDeServicio() {
-        IllegalArgumentException controllerError = assertThrows(IllegalArgumentException.class,
-                () -> operacionController.obtenerReporte("otro", null, null, null));
-        assertEquals(ERROR_TIPO, controllerError.getMessage());
+                assertThrows(IllegalArgumentException.class,
+                                () -> operacionController.consolidadoReporte("otro", null, null, null));
+                assertThrows(IllegalArgumentException.class,
+                                () -> operacionController.guardarReporte("otro", null, null));
 
-        assertThrows(IllegalArgumentException.class,
-                () -> operacionController.consolidadoReporte("otro", null, null, null));
-        assertThrows(IllegalArgumentException.class,
-                () -> operacionController.guardarReporte("otro", null, null));
+                assertThrows(IllegalArgumentException.class,
+                                () -> operacionService.obtenerReporte("otro", null, null));
+                assertThrows(IllegalArgumentException.class,
+                                () -> operacionService.consultarReportes("otro", null, null, null));
+                assertThrows(IllegalArgumentException.class,
+                                () -> operacionService.guardarReporte(null, "otro", null, null, null));
 
-        assertThrows(IllegalArgumentException.class,
-                () -> operacionService.obtenerReporte("otro", null, null));
-        assertThrows(IllegalArgumentException.class,
-                () -> operacionService.consultarReportes("otro", null, null, null));
-        assertThrows(IllegalArgumentException.class,
-                () -> operacionService.guardarReporte(null, "otro", null, null, null));
-
-        ResponseEntity<?> response = new GlobalExceptionHandler().manejarErrorNegocio(controllerError);
-        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        assertTrue(response.getBody().toString().contains(ERROR_TIPO));
-        verifyNoInteractions(controllerService, usuarioRepo, reporteRepo);
-    }
+                ResponseEntity<?> response = new GlobalExceptionHandler().manejarErrorNegocio(controllerError);
+                assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+                assertTrue(response.getBody().toString().contains(ERROR_TIPO));
+                verifyNoInteractions(controllerService, usuarioRepo, reporteRepo);
+        }
 }
