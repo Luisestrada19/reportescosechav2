@@ -3,6 +3,7 @@ package com.cosecha.reportes.service;
 import com.cosecha.reportes.model.*;
 import com.cosecha.reportes.repository.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,6 +14,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MaestroService {
 
+    private static final int PERSONAL_BATCH_SIZE = 1_000;
+
     private final MaestroZonaFundoRepository zonaFundoRepo;
     private final MaestroPersonalRepository personalRepo;
     private final MaestroLaborRepository laborRepo;
@@ -20,6 +23,7 @@ public class MaestroService {
     private final MaestroCatalogoRepository catalogoRepo;
     private final UsuarioSupervisorRepository supervisorRepo;
     private final UsuarioPersonalFijoRepository personalFijoRepo;
+    private final JdbcTemplate jdbcTemplate;
 
     public Map<String, Object> obtenerTodoParaUsuario(Long usuarioId) {
         Map<String, Object> data = new HashMap<>();
@@ -71,8 +75,17 @@ public class MaestroService {
 
     @Transactional
     public void reemplazarPersonal(List<MaestroPersonal> lista) {
-        personalRepo.deleteAllInBatch();
-        personalRepo.saveAll(lista);
+        jdbcTemplate.update("DELETE FROM maestro_personal");
+
+        String sql = "INSERT INTO maestro_personal (dni, nombre, estado) VALUES (?, ?, ?)";
+        for (int start = 0; start < lista.size(); start += PERSONAL_BATCH_SIZE) {
+            int end = Math.min(start + PERSONAL_BATCH_SIZE, lista.size());
+            List<Object[]> batch = new ArrayList<>(end - start);
+            for (MaestroPersonal personal : lista.subList(start, end)) {
+                batch.add(new Object[] { personal.getDni(), personal.getNombre(), personal.getEstado() });
+            }
+            jdbcTemplate.batchUpdate(sql, batch);
+        }
     }
 
     @Transactional
