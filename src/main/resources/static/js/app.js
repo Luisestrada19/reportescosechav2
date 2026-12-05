@@ -1743,7 +1743,7 @@ function renderAsistencia(tk) {
   $("a-img").onclick = () => {
     const valid = st.filas.filter(r => totAsis(r) > 0 || String(r.supervisor || "").trim());
     if (!valid.length) return toast("Sin registros para generar imagen");
-    const cols = ["Fundo", "Grp", "Supervisor", "Cos.", "S.Cic", "S.Cua", "Jab.", "Limp.", "Riego", "Otros", "Total"];
+    const cols = ["Fundo", "N° Grupo", "Supervisor", "Cosecha", "S. Ciclo", "S. Cuadrilla", "Jabero", "Limpieza", "Riego", "Otros", "Total"];
     const rows = valid.map(r => [r.fundo, r.grupo, r.supervisor, toNum(r.cosecha), toNum(r.supCiclo), toNum(r.supCuadrilla), toNum(r.jabero), toNum(r.limpieza), toNum(r.riego), toNum(r.otros), totAsis(r)]);
     const tot = valid.reduce((s, r) => s + totAsis(r), 0);
     rows.push(["TOTAL", `${valid.length}`, "—", valid.reduce((s, r) => s + toNum(r.cosecha), 0), valid.reduce((s, r) => s + toNum(r.supCiclo), 0), valid.reduce((s, r) => s + toNum(r.supCuadrilla), 0), valid.reduce((s, r) => s + toNum(r.jabero), 0), valid.reduce((s, r) => s + toNum(r.limpieza), 0), valid.reduce((s, r) => s + toNum(r.riego), 0), valid.reduce((s, r) => s + toNum(r.otros), 0), tot]);
@@ -2914,7 +2914,7 @@ function renderShell() {
       <aside class="pc-rail">
         <div class="pc-brand">
           <span class="dot"></span>
-          <span>AgroBerries · ERP</span>
+          <span>Reportes Cosecha</span>
         </div>
         <nav class="pc-nav">
           ${tabs.map(t => `<button type="button" data-tab="${t.id}" class="${t.id === S.activeTab ? "active" : ""}"><span>${esc(t.label)}</span><span>›</span></button>`).join("")}

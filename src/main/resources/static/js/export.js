@@ -255,7 +255,7 @@ function repImagen(tp, filas, fechaTag, fechaIso) {
   let totHa = 0, totJn = 0, totKg = 0;
 
   if (tp === "kg_final") {
-    cols = ["Fundo", "Mód", "Variedad", "Ciclo", "Formato", "Destino", "Frec.", "Ha", "Jorn.", "Kilos", "Kg/Ha", "Kg/Jn", "Horario"];
+    cols = ["Fundo", "Mód", "Variedad", "Ciclo", "Formato", "Destino", "Frecuencia", "Ha", "Jorn.", "Kilos", "Kg/Ha", "Kg/Jn", "Horario"];
     rows = valid.map(r => {
       const c = repCalc(r, tp);
       const frec = getFrecuenciaVal(r);
@@ -263,9 +263,9 @@ function repImagen(tp, filas, fechaTag, fechaIso) {
       return [r.fundo, r.modulo, r.variedad, r.ciclo || "—", r.formato, r.destino, frec || "—", c.ha.toFixed(2), c.jn, Math.round(c.kilos).toLocaleString("en-US"), Math.round(c.kgHa), Math.round(c.prom), `${r.hraInicio || "08:00"}-${r.hraFin || "17:00"}`];
     });
     const promTot = totJn > 0 ? Math.round(totKg / totJn) : 0;
-    rows.push(["TOTAL", `${valid.length} mód.`, "—", "—", "—", "—", "—", totHa.toFixed(2), totJn, Math.round(totKg).toLocaleString("en-US"), totHa > 0 ? Math.round(totKg / totHa) : 0, promTot, "—"]);
+    rows.push(["TOTAL", "—", "—", "—", "—", "—", "—", totHa.toFixed(2), totJn, Math.round(totKg).toLocaleString("en-US"), "—", "—", "—"]);
   } else if (tp === "proyeccion") {
-    cols = ["Fecha", "Fundo", "Mód", "Variedad", "Ciclo", "D.Reing", "Ha", "Kg/Ha", "Jorn.", "Kilos", "Kg/Jn"];
+    cols = ["Fecha", "Fundo", "Mód", "Variedad", "Ciclo", "Frecuencia", "Ha", "Kg/Ha", "Jorn.", "Kilos", "Kg/Jn"];
     rows = valid.map(r => {
       const c = repCalc(r, tp);
       const frec = getFrecuenciaVal(r);
@@ -273,9 +273,9 @@ function repImagen(tp, filas, fechaTag, fechaIso) {
       return [fmtDMY(r.fecha || fechaIso), r.fundo, r.modulo, r.variedad, r.ciclo || "—", frec || "—", c.ha.toFixed(2), Math.round(c.kgHa), c.jn, Math.round(c.kilos).toLocaleString("en-US"), c.prom.toFixed(1)];
     });
     const promTot = totJn > 0 ? (totKg / totJn).toFixed(1) : "0.0";
-    rows.push(["TOTAL", `${valid.length} mód.`, "—", "—", "—", "—", totHa.toFixed(2), totHa > 0 ? Math.round(totKg / totHa) : 0, totJn, Math.round(totKg).toLocaleString("en-US"), promTot]);
+    rows.push(["TOTAL", "—", "—", "—", "—", "—", totHa.toFixed(2), "—", totJn, Math.round(totKg).toLocaleString("en-US"), "—"]);
   } else {
-    cols = ["Fecha", "Fundo", "Mód", "Variedad", "Ciclo", "Formato", "Destino", "D.Reing", "Ha", "Kg/Ha", "Jorn.", "Kilos", "Kg/Jn"];
+    cols = ["Fecha", "Fundo", "Mód", "Variedad", "Ciclo", "Formato", "Destino", "Frecuencia", "Ha", "Kg/Ha", "Jorn.", "Kilos", "Kg/Jn"];
     rows = valid.map(r => {
       const c = repCalc(r, tp);
       const frec = getFrecuenciaVal(r);
@@ -283,7 +283,7 @@ function repImagen(tp, filas, fechaTag, fechaIso) {
       return [fmtDMY(r.fecha || fechaIso), r.fundo, r.modulo, r.variedad, r.ciclo || "—", r.formato, r.destino, frec || "—", c.ha.toFixed(2), Math.round(c.kgHa), c.jn, Math.round(c.kilos).toLocaleString("en-US"), c.prom.toFixed(1)];
     });
     const promTot = totJn > 0 ? Math.round(totKg / totJn) : 0;
-    rows.push(["TOTAL", `${valid.length} mód.`, "—", "—", "—", "—", "—", totHa.toFixed(2), totJn, Math.round(totKg).toLocaleString("en-US"), totHa > 0 ? Math.round(totKg / totHa) : 0, promTot, "—"]);
+    rows.push(["TOTAL", "—", "—", "—", "—", "—", "—", "—", totHa.toFixed(2), "—", totJn, Math.round(totKg).toLocaleString("en-US"), promTot]);
   }
 
   const url = renderTablaPng(`${m.title.toUpperCase()} · ${fechaTag}`, `Responsable: ${S.nombre}`, cols, rows, tp);

@@ -1,5 +1,7 @@
 // ==================== CONEXIÓN A BACKEND SPRING BOOT + JWT ====================
-const API_BASE = 'https://reportescosechav2.onrender.com/api';
+const API_BASE = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+    ? `${window.location.origin}/api`
+    : 'https://reportescosechav2.onrender.com/api';
 let _cacheMaestros = null;
 const DEMO_DB_KEY = 'reportes_demo_db_v1';
 const SESSION_AUTH_KEY = 'reportes_session_authenticated';
