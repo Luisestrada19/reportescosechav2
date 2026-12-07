@@ -102,10 +102,16 @@ public class MaestroService {
 
     @Transactional
     public void reemplazarCatalogo(String tipo, List<String> valores) {
-        catalogoRepo.deleteByTipo(tipo.toUpperCase());
-        List<MaestroCatalogo> nuevos = valores.stream()
+        String tipoNormalizado = tipo.trim().toUpperCase(Locale.ROOT);
+        catalogoRepo.deleteByTipo(tipoNormalizado);
+        catalogoRepo.flush();
+
+        Set<String> valoresUnicos = valores.stream()
                 .filter(v -> v != null && !v.isBlank())
-                .map(v -> MaestroCatalogo.builder().tipo(tipo.toUpperCase()).valor(v.trim()).build())
+                .map(String::trim)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        List<MaestroCatalogo> nuevos = valoresUnicos.stream()
+                .map(v -> MaestroCatalogo.builder().tipo(tipoNormalizado).valor(v).build())
                 .collect(Collectors.toList());
         catalogoRepo.saveAll(nuevos);
     }
