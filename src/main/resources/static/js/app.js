@@ -1942,7 +1942,7 @@ function renderRepIngreso(tp) {
       <div class="row sp" style="margin-bottom:6px">
         <div class="row" style="gap:5px">
           <input type="date" id="r-fec-${tp}" value="${st.fecha}" />
-          ${tp !== "kg_final" ? `<button id="r-jnmode-${tp}" type="button" class="btn ${st.jnMode ? "" : "btn-s"} btn-xs">Cuadre JN</button>` : ""}
+          <button id="r-jnmode-${tp}" type="button" class="btn ${st.jnMode ? "" : "btn-s"} btn-xs">Cuadre JN</button>
         </div>
         <div class="row" style="gap:5px">
           ${cloudStatusHtml(`r-cloud-${tp}`, cMode)}
@@ -1977,6 +1977,32 @@ function renderRepIngreso(tp) {
       return;
     }
 
+    if (st.jnMode && tp === "kg_final") {
+      box.innerHTML = `
+        <div class="jn-card">
+          <div class="jn-hdr" style="grid-template-columns:1fr 78px 66px">
+            <span>Fundo / Módulo</span>
+            <span style="text-align:center">Jornales</span>
+            <span style="text-align:center">Kg / Jn</span>
+          </div>
+          ${st.filas.map((r, i) => {
+        const c = repCalc(r, tp);
+        return `
+              <div class="jn-row" style="grid-template-columns:1fr 78px 66px">
+                <div class="jn-mod">
+                  <div class="jn-mod-t">${esc(r.fundo)} · M${esc(r.modulo || "—")}</div>
+                  <div class="jn-mod-s">${esc(r.variedad)} · ${c.ha.toFixed(2)} ha · ${Math.round(c.kilos).toLocaleString("en-US")} kg</div>
+                </div>
+                <input class="jn-in" data-rf="jornales" data-ri="${i}" inputmode="decimal" value="${esc(r.jornales || "")}" ${!editable ? "disabled" : ""} />
+                <div class="jn-kgjn-pill" data-rprom="${i}">${c.prom ? Math.round(c.prom) : "0"}</div>
+              </div>
+            `;
+      }).join("")}
+        </div>
+      `;
+      return;
+    }
+
     if (st.jnMode && tp !== "kg_final") {
       box.innerHTML = `
         <div class="jn-card">
@@ -1989,16 +2015,16 @@ function renderRepIngreso(tp) {
           ${st.filas.map((r, i) => {
         const c = repCalc(r, tp);
         return `
-              <div class="jn-row">
-                <div class="jn-mod">
-                  <div class="jn-mod-t">${esc(r.fundo)} · M${esc(r.modulo || "—")}</div>
-                  <div class="jn-mod-s">${esc(r.variedad)} · ${c.ha.toFixed(2)} ha · ${Math.round(c.kilos).toLocaleString("en-US")} kg</div>
-                </div>
-                <input class="jn-in" data-rf="jornales" data-ri="${i}" inputmode="decimal" value="${esc(r.jornales || "")}" ${!editable ? "disabled" : ""} />
-                <input class="jn-kgha-in" data-rf="kgHa" data-ri="${i}" inputmode="decimal" value="${esc(r.kgHa || "")}" ${!editable ? "disabled" : ""} />
-                <div class="jn-kgjn-pill" data-rprom="${i}">${c.prom ? c.prom.toFixed(1) : "0.0"}</div>
+            <div class="jn-row">
+              <div class="jn-mod">
+                <div class="jn-mod-t">${esc(r.fundo)} · M${esc(r.modulo || "—")}</div>
+                <div class="jn-mod-s">${esc(r.variedad)} · ${c.ha.toFixed(2)} ha · ${Math.round(c.kilos).toLocaleString("en-US")} kg</div>
               </div>
-            `;
+              <input class="jn-in" data-rf="jornales" data-ri="${i}" inputmode="decimal" value="${esc(r.jornales || "")}" ${!editable ? "disabled" : ""} />
+              <input class="jn-kgha-in" data-rf="kgHa" data-ri="${i}" inputmode="decimal" value="${esc(r.kgHa || "")}" ${!editable ? "disabled" : ""} />
+              <div class="jn-kgjn-pill" data-rprom="${i}">${c.prom ? c.prom.toFixed(1) : "0.0"}</div>
+            </div>
+          `;
       }).join("")}
         </div>
       `;
