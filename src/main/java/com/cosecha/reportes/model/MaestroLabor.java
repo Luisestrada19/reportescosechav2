@@ -18,8 +18,8 @@ import lombok.NoArgsConstructor;
 
 public class MaestroLabor {
     @Id
-    @Column(length = 20)
-    private String código;
+    @Column(name = "código", length = 20)
+    private String codigo;
 
     @Column(nullable = false, length = 150)
     private String nombre;

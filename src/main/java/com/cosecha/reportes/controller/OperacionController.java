@@ -65,6 +65,13 @@ public class OperacionController {
         return ResponseEntity.ok(operacionService.guardarTareo(u, req.getFecha(), req.getFilas(), req.getUsuarioId()));
     }
 
+    @DeleteMapping("/tareo")
+    public ResponseEntity<?> eliminarTareo(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) Long usuarioId, Authentication auth) {
+        operacionService.eliminarTareo(getUsuarioActual(auth), fecha, usuarioId);
+        return ResponseEntity.ok(java.util.Map.of("ok", true));
+    }
+
     // ==================== ASISTENCIA ====================
 
     @GetMapping("/asistencia")
@@ -92,6 +99,14 @@ public class OperacionController {
                 .ok(operacionService.guardarAsistencia(u, req.getFecha(), req.getFilas(), req.getUsuarioId()));
     }
 
+    @DeleteMapping("/asistencia")
+    public ResponseEntity<?> eliminarAsistencia(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) Long usuarioId, Authentication auth) {
+        operacionService.eliminarAsistencia(getUsuarioActual(auth), fecha, usuarioId);
+        return ResponseEntity.ok(java.util.Map.of("ok", true));
+    }
+
     // ==================== ALMUERZOS ====================
 
     @GetMapping("/almuerzos")
@@ -107,6 +122,14 @@ public class OperacionController {
         Usuario u = getUsuarioActual(auth);
         return ResponseEntity
                 .ok(operacionService.guardarAlmuerzos(u, req.getFecha(), req.getFilas(), req.getUsuarioId()));
+    }
+
+    @DeleteMapping("/almuerzos")
+    public ResponseEntity<?> eliminarAlmuerzos(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) Long usuarioId, Authentication auth) {
+        operacionService.eliminarAlmuerzos(getUsuarioActual(auth), fecha, usuarioId);
+        return ResponseEntity.ok(java.util.Map.of("ok", true));
     }
 
     // ==================== REPORTES COSECHA (AJUSTE / PROYECCION / KG_FINAL)
@@ -145,6 +168,16 @@ public class OperacionController {
         return ResponseEntity
                 .ok(operacionService.guardarReporte(u, tipoValidado, req.getFecha(), req.getFilas(),
                         req.getUsuarioId()));
+    }
+
+    @DeleteMapping("/reportes/{tipo}")
+    public ResponseEntity<?> eliminarReporte(
+            @PathVariable String tipo,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+            @RequestParam(required = false) Long usuarioId, Authentication auth) {
+        String tipoValidado = validarTipoReporte(tipo);
+        operacionService.eliminarReporte(getUsuarioActual(auth), tipoValidado, fecha, usuarioId);
+        return ResponseEntity.ok(java.util.Map.of("ok", true));
     }
 
     // ==================== DTOs INTERNOS ====================

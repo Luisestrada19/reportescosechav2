@@ -17,3 +17,7 @@ services:
         value: none
       - key: SESSION_COOKIE_SECURE
         value: "true"
+      - key: SESSION_TIMEOUT
+        value: "10h"
+      - key: SESSION_COOKIE_MAX_AGE
+        value: "10h"

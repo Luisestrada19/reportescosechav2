@@ -16,7 +16,7 @@ function getJwtToken() {
 
 function hasSessionAuthentication() {
     try {
-        return sessionStorage.getItem(SESSION_AUTH_KEY) === '1';
+        return localStorage.getItem(SESSION_AUTH_KEY) === '1';
     } catch {
         return false;
     }
@@ -24,8 +24,8 @@ function hasSessionAuthentication() {
 
 function setSessionAuthentication(authenticated) {
     try {
-        if (authenticated) sessionStorage.setItem(SESSION_AUTH_KEY, '1');
-        else sessionStorage.removeItem(SESSION_AUTH_KEY);
+        if (authenticated) localStorage.setItem(SESSION_AUTH_KEY, '1');
+        else localStorage.removeItem(SESSION_AUTH_KEY);
     } catch {
         if (authenticated) throw new Error('No se pudo guardar el estado de sesión en esta pestaña');
     }
@@ -544,6 +544,30 @@ async function api(actionOrObj, extraPayload = {}) {
                 return { ok: true };
             }
 
+            case 'crearLabor':
+            case 'guardarLabor': {
+                const labor = await httpRequest('POST', '/maestros/labores/registro', {
+                    codigo: payload.codigo,
+                    nombre: payload.nombre
+                });
+                return { ok: true, data: labor };
+            }
+            case 'actualizarLabor':
+            case 'updateLabor': {
+                const codigo = encodeURIComponent(payload.codigoActual || payload.codigo || '');
+                const labor = await httpRequest('PUT', `/maestros/labores/registro/${codigo}`, {
+                    codigo: payload.codigoNuevo || payload.codigo,
+                    nombre: payload.nombre
+                });
+                return { ok: true, data: labor };
+            }
+            case 'eliminarLabor':
+            case 'deleteLabor': {
+                const codigo = encodeURIComponent(payload.codigo || '');
+                await httpRequest('DELETE', `/maestros/labores/registro/${codigo}`);
+                return { ok: true };
+            }
+
             // 4. OPERACIONES INDIVIDUALES (GET / POST — autenticadas solo por JWT)
             case 'getTareo': {
                 if (!getToken()) return { ok: true, data: { filas: [], estado: 'NUEVO' } };
@@ -559,6 +583,12 @@ async function api(actionOrObj, extraPayload = {}) {
                     filas: payload.filas || payload.datos || []
                 });
                 return { ok: true, data: res };
+            }
+            case 'eliminarTareo':
+            case 'deleteTareo': {
+                const q = `?fecha=${payload.fecha}` + (payload.usuarioId ? `&usuarioId=${payload.usuarioId}` : '');
+                await httpRequest('DELETE', '/operaciones/tareo' + q);
+                return { ok: true };
             }
 
             case 'getAsistencia': {
@@ -576,6 +606,12 @@ async function api(actionOrObj, extraPayload = {}) {
                 });
                 return { ok: true, data: res };
             }
+            case 'eliminarAsistencia':
+            case 'deleteAsistencia': {
+                const q = `?fecha=${payload.fecha}` + (payload.usuarioId ? `&usuarioId=${payload.usuarioId}` : '');
+                await httpRequest('DELETE', '/operaciones/asistencia' + q);
+                return { ok: true };
+            }
 
             case 'getReporte': {
                 if (!getToken()) return { ok: true, data: { filas: [], estado: 'NUEVO' } };
@@ -591,6 +627,12 @@ async function api(actionOrObj, extraPayload = {}) {
                     filas: payload.filas || payload.datos || []
                 });
                 return { ok: true, data: res };
+            }
+            case 'eliminarReporte':
+            case 'deleteReporte': {
+                const q = `?fecha=${payload.fecha}` + (payload.usuarioId ? `&usuarioId=${payload.usuarioId}` : '');
+                await httpRequest('DELETE', `/operaciones/reportes/${payload.tipo}` + q);
+                return { ok: true };
             }
 
             // 5. CONSOLIDADOS (RANGO DE FECHAS)

@@ -95,6 +95,51 @@ public class MaestroService {
     }
 
     @Transactional
+    public MaestroLabor guardarLabor(MaestroLabor labor) {
+        String codigo = labor.getCodigo() == null ? "" : labor.getCodigo().trim();
+        String nombre = labor.getNombre() == null ? "" : labor.getNombre().trim();
+        if (codigo.isEmpty() || nombre.isEmpty()) {
+            throw new IllegalArgumentException("El código y el nombre de la labor son obligatorios.");
+        }
+        if (laborRepo.existsById(codigo)) {
+            throw new IllegalArgumentException("Ya existe una labor con ese código.");
+        }
+        labor.setCodigo(codigo);
+        labor.setNombre(nombre);
+        return laborRepo.save(labor);
+    }
+
+    @Transactional
+    public MaestroLabor actualizarLabor(String codigoActual, MaestroLabor labor) {
+        String codigoAnterior = codigoActual == null ? "" : codigoActual.trim();
+        String codigoNuevo = labor.getCodigo() == null ? "" : labor.getCodigo().trim();
+        String nombre = labor.getNombre() == null ? "" : labor.getNombre().trim();
+        if (codigoAnterior.isEmpty() || codigoNuevo.isEmpty() || nombre.isEmpty()) {
+            throw new IllegalArgumentException("El código y el nombre de la labor son obligatorios.");
+        }
+        MaestroLabor existente = laborRepo.findById(codigoAnterior)
+                .orElseThrow(() -> new NoSuchElementException("Labor no encontrada."));
+        if (!codigoAnterior.equals(codigoNuevo) && laborRepo.existsById(codigoNuevo)) {
+            throw new IllegalArgumentException("Ya existe una labor con ese código.");
+        }
+        if (!codigoAnterior.equals(codigoNuevo)) {
+            laborRepo.delete(existente);
+            laborRepo.flush();
+        }
+        existente.setCodigo(codigoNuevo);
+        existente.setNombre(nombre);
+        return laborRepo.save(existente);
+    }
+
+    @Transactional
+    public void eliminarLabor(String codigo) {
+        String codigoNormalizado = codigo == null ? "" : codigo.trim();
+        MaestroLabor existente = laborRepo.findById(codigoNormalizado)
+                .orElseThrow(() -> new NoSuchElementException("Labor no encontrada."));
+        laborRepo.delete(existente);
+    }
+
+    @Transactional
     public void reemplazarCiclos(List<MaestroCiclo> lista) {
         cicloRepo.deleteAllInBatch();
         cicloRepo.saveAll(lista);

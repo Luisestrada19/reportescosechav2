@@ -71,7 +71,6 @@ function isMobileOrAndroidDevice() {
 }
 
 function saveDesktopSession(userObj) {
-  if (isMobileOrAndroidDevice()) return;
   if (userObj && typeof userObj === "object") setStoredUser(userObj);
 }
 
@@ -83,7 +82,6 @@ function clearDesktopSession() {
 }
 
 function getSavedDesktopSession() {
-  if (isMobileOrAndroidDevice()) return null;
   if (!getToken()) return null;
   return getStoredUser();
 }
@@ -164,6 +162,73 @@ const store = {
     return [...s].filter(Boolean);
   }
 };
+
+const PENDING_REPORT_QUEUE_KEY = "reportes_pending_report_queue_v1";
+
+function pendingReportKey(payload) {
+  return [
+    payload?.accion || "",
+    payload?.fecha || "",
+    payload?.tipo || "",
+    payload?.usuarioId || getUserKey() || ""
+  ].join("|");
+}
+
+function getPendingReportQueue() {
+  try {
+    const raw = localStorage.getItem(PENDING_REPORT_QUEUE_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function savePendingReportQueue(list) {
+  try {
+    localStorage.setItem(PENDING_REPORT_QUEUE_KEY, JSON.stringify(list));
+  } catch (_) {
+  }
+}
+
+function queuePendingReport(payload) {
+  if (!payload || !String(payload.accion || "").startsWith("guardar")) return;
+  const list = getPendingReportQueue();
+  const key = pendingReportKey(payload);
+  const cleaned = list.filter(item => pendingReportKey(item.payload) !== key);
+  cleaned.push({ payload: JSON.parse(JSON.stringify(payload)), ts: Date.now() });
+  savePendingReportQueue(cleaned);
+  setSync(`Pendientes · ${cleaned.length}`, true);
+}
+
+function removePendingReport(payload) {
+  const key = pendingReportKey(payload);
+  const list = getPendingReportQueue().filter(item => pendingReportKey(item.payload) !== key);
+  savePendingReportQueue(list);
+  if (!list.length) setSync(`Conectado · ${S.nombre}`, false);
+  else setSync(`Pendientes · ${list.length}`, true);
+}
+
+async function flushPendingReports() {
+  if (!getToken()) return 0;
+  const list = getPendingReportQueue();
+  let sent = 0;
+  for (const item of list) {
+    try {
+      const response = await api(item.payload);
+      if (response?.ok) {
+        removePendingReport(item.payload);
+        sent++;
+      }
+    } catch (_) {
+      break;
+    }
+  }
+  if (sent) {
+    toast(`${sent} reporte${sent === 1 ? "" : "s"} pendiente${sent === 1 ? "" : "s"} enviado${sent === 1 ? "" : "s"}`);
+  }
+  return sent;
+}
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -1409,15 +1474,8 @@ function renderTareo(tk) {
       $("t-clear").disabled = true;
       if ($("t-save")) $("t-save").disabled = true;
       const r = await api({
-        accion: "guardarTareo",
-        usuario: S.nombre,
-        rol: S.rol,
-        zona: S.zona,
-        fundo: S.fundo,
-        fecha: st.fecha,
-        reemplazar: true,
-        vaciar: true,
-        filas: []
+        accion: "eliminarTareo",
+        fecha: st.fecha
       });
       $("t-clear").disabled = false;
       if ($("t-save")) $("t-save").disabled = false;
@@ -1490,7 +1548,7 @@ function renderTareo(tk) {
       if (!clean.length) return toast("Agrega al menos un trabajador con DNI");
       setCloudStatus("t-cloud", "load");
       $("t-save").disabled = true;
-      const r = await api({
+      const savePayload = {
         accion: "guardarTareo",
         usuario: S.nombre,
         rol: S.rol,
@@ -1498,9 +1556,11 @@ function renderTareo(tk) {
         fundo: S.fundo,
         fecha: st.fecha,
         filas: clean
-      });
+      };
+      const r = await api(savePayload);
       $("t-save").disabled = false;
       if (r?.ok) {
+        removePendingReport(savePayload);
         st.filas = clean;
         st.estado = "GUARDADO";
         st.dirty = false;
@@ -1511,6 +1571,7 @@ function renderTareo(tk) {
         toast("Tareo enviado al servidor");
       } else {
         store.set(ck, { filas: clean, estado: "BORRADOR", dirty: true });
+        queuePendingReport(savePayload);
         setCloudStatus("t-cloud", "pend");
         toast(r?.error || "Guardado localmente (sin conexión)");
       }
@@ -1770,15 +1831,8 @@ function renderAsistencia(tk) {
       $("a-clear").disabled = true;
       if ($("a-save")) $("a-save").disabled = true;
       const r = await api({
-        accion: "guardarAsistencia",
-        usuario: S.nombre,
-        rol: S.rol,
-        zona: S.zona,
-        fundo: S.fundo,
-        fecha: st.fecha,
-        reemplazar: true,
-        vaciar: true,
-        filas: []
+        accion: "eliminarAsistencia",
+        fecha: st.fecha
       });
       $("a-clear").disabled = false;
       if ($("a-save")) $("a-save").disabled = false;
@@ -1847,7 +1901,7 @@ function renderAsistencia(tk) {
       if (!clean.length) return toast("Ingresa al menos un grupo con personal");
       setCloudStatus("a-cloud", "load");
       $("a-save").disabled = true;
-      const r = await api({
+      const savePayload = {
         accion: "guardarAsistencia",
         usuario: S.nombre,
         rol: S.rol,
@@ -1855,9 +1909,11 @@ function renderAsistencia(tk) {
         fundo: S.fundo,
         fecha: st.fecha,
         filas: clean
-      });
+      };
+      const r = await api(savePayload);
       $("a-save").disabled = false;
       if (r?.ok) {
+        removePendingReport(savePayload);
         st.filas = clean;
         st.clearedEmpty = false;
         st.estado = "GUARDADO";
@@ -1869,6 +1925,7 @@ function renderAsistencia(tk) {
         toast("Asistencia enviada al servidor");
       } else {
         store.set(ck, { filas: clean, estado: "BORRADOR", dirty: true });
+        queuePendingReport(savePayload);
         setCloudStatus("a-cloud", "pend");
         toast(r?.error || "Guardado localmente");
       }
@@ -2174,16 +2231,9 @@ function renderRepIngreso(tp) {
       $(`r-clear-${tp}`).disabled = true;
       if ($(`r-save-${tp}`)) $(`r-save-${tp}`).disabled = true;
       const r = await api({
-        accion: "guardarReporte",
-        usuario: S.nombre,
-        rol: S.rol,
-        zona: S.zona,
-        fundo: S.fundo,
+        accion: "eliminarReporte",
         tipo: tp,
-        fecha: st.fecha,
-        reemplazar: true,
-        vaciar: true,
-        filas: []
+        fecha: st.fecha
       });
       $(`r-clear-${tp}`).disabled = false;
       if ($(`r-save-${tp}`)) $(`r-save-${tp}`).disabled = false;
@@ -2275,7 +2325,7 @@ function renderRepIngreso(tp) {
       if (!clean.length) return toast("Completa al menos un módulo con datos");
       setCloudStatus(`r-cloud-${tp}`, "load");
       $(`r-save-${tp}`).disabled = true;
-      const r = await api({
+      const savePayload = {
         accion: "guardarReporte",
         usuario: S.nombre,
         rol: S.rol,
@@ -2284,9 +2334,11 @@ function renderRepIngreso(tp) {
         tipo: tp,
         fecha: st.fecha,
         filas: clean
-      });
+      };
+      const r = await api(savePayload);
       $(`r-save-${tp}`).disabled = false;
       if (r?.ok) {
+        removePendingReport(savePayload);
         st.filas = clean;
         st.clearedEmpty = false;
         st.estado = "GUARDADO";
@@ -2298,6 +2350,7 @@ function renderRepIngreso(tp) {
         toast(`${meta.short} enviado al servidor`);
       } else {
         store.set(ck, { filas: clean, estado: "BORRADOR", dirty: true });
+        queuePendingReport(savePayload);
         setCloudStatus(`r-cloud-${tp}`, "pend");
         toast(r?.error || "Guardado localmente");
       }
@@ -2597,6 +2650,24 @@ function renderAdminMaestrosPanel(box) {
   if (!box || !isAdmin()) return;
   box.innerHTML = `
     <div class="card" style="padding:8px">
+      <div style="font-weight:800;font-size:11.5px;margin-bottom:6px">Maestro de Labores (${S.labores.length})</div>
+      <div class="m" style="font-size:10px;margin-bottom:6px">Registra el <b>código</b> y el <b>nombre</b>. Ambos son obligatorios y el código debe ser único.</div>
+      <div class="row" style="flex-wrap:nowrap;margin-bottom:6px">
+        <input id="mae-lab-cod" maxlength="20" placeholder="Código" style="width:82px;font-family:ui-monospace,monospace;font-weight:700" />
+        <input id="mae-lab-nom" maxlength="150" placeholder="Nombre de la labor" style="flex:1;font-weight:700" />
+        <button id="mae-lab-save" type="button" class="btn btn-xs">Guardar</button>
+        <button id="mae-lab-cancel" type="button" class="btn btn-s btn-xs" style="display:none">Cancelar</button>
+      </div>
+      <div id="mae-lab-status" class="m" style="font-size:10px;margin-bottom:6px"></div>
+      <div class="table-wrap"><table class="res-tbl">
+        <thead><tr><th>Código</th><th>Nombre</th><th style="text-align:right">Acciones</th></tr></thead>
+        <tbody id="mae-lab-list">
+          ${S.labores.map(l => `<tr><td><b>${esc(l.codigo || l.código || "")}</b></td><td>${esc(l.nombre)}</td><td style="text-align:right"><button type="button" class="btn btn-s btn-xs" data-labedit="${esc(l.codigo || l.código || "")}">Editar</button> <button type="button" class="btn btn-d btn-xs" data-labdel="${esc(l.codigo || l.código || "")}">Eliminar</button></td></tr>`).join("")}
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="card" style="padding:8px">
       <div style="font-weight:800;font-size:11.5px;margin-bottom:6px">Maestro de Ciclos (Carga Masiva Excel)</div>
       <div class="m" style="font-size:10px;margin-bottom:6px">Columnas: <b>Zona | Fundo | Módulo | Variedad | Área | Ciclo</b> (${S.M.ciclos.length} registros)</div>
       <label class="excel-drop" style="padding:8px;margin-bottom:6px">
@@ -2627,6 +2698,79 @@ function renderAdminMaestrosPanel(box) {
       </div>
     </div>
   `;
+
+  let editingLaborCode = null;
+  const laborStatus = $("mae-lab-status");
+  const laborCodeInput = $("mae-lab-cod");
+  const laborNameInput = $("mae-lab-nom");
+
+  const reloadLabores = async () => {
+    const response = await api({ accion: "getMaestro", nombre: "labores" });
+    if (response?.ok) {
+      S.labores = normalizeLaborList(response.data);
+      store.set(CK.LAB, S.labores);
+      rebuildIndexes();
+      renderAdminMaestrosPanel(box);
+    }
+  };
+
+  $("mae-lab-save").onclick = async () => {
+    const codigo = String(laborCodeInput.value || "").trim();
+    const nombre = String(laborNameInput.value || "").trim();
+    if (!codigo) return toast("Ingresa el código de la labor");
+    if (!nombre) return toast("Ingresa el nombre de la labor");
+    if (codigo.length > 20 || nombre.length > 150) return toast("Código o nombre demasiado largo");
+    $("mae-lab-save").disabled = true;
+    try {
+      const response = editingLaborCode
+        ? await api({ accion: "actualizarLabor", codigoActual: editingLaborCode, codigoNuevo: codigo, codigo, nombre })
+        : await api({ accion: "crearLabor", codigo, nombre });
+      if (!response?.ok) throw new Error(response?.error || "No se pudo guardar la labor");
+      laborStatus.textContent = editingLaborCode ? "Labor actualizada." : "Labor registrada.";
+      toast(editingLaborCode ? "Labor actualizada" : "Labor registrada");
+      await reloadLabores();
+    } catch (error) {
+      laborStatus.textContent = error.message || "No se pudo guardar la labor";
+      toast(laborStatus.textContent);
+    } finally {
+      $("mae-lab-save").disabled = false;
+    }
+  };
+
+  $("mae-lab-list").onclick = async e => {
+    const editButton = e.target.closest("[data-labedit]");
+    const deleteButton = e.target.closest("[data-labdel]");
+    if (editButton) {
+      const code = editButton.dataset.labedit;
+      const labor = S.labores.find(l => String(l.codigo || l.código || "") === code);
+      if (!labor) return;
+      editingLaborCode = code;
+      laborCodeInput.value = code;
+      laborNameInput.value = labor.nombre;
+      $("mae-lab-cancel").style.display = "";
+      laborStatus.textContent = `Editando la labor ${code}`;
+    }
+    if (deleteButton) {
+      const code = deleteButton.dataset.labdel;
+      if (!(await confirmar("Eliminar labor", `¿Eliminar la labor ${code}?`))) return;
+      try {
+        const response = await api({ accion: "eliminarLabor", codigo: code });
+        if (!response?.ok) throw new Error(response?.error || "No se pudo eliminar la labor");
+        toast("Labor eliminada");
+        await reloadLabores();
+      } catch (error) {
+        toast(error.message || "No se pudo eliminar la labor");
+      }
+    }
+  };
+
+  $("mae-lab-cancel").onclick = () => {
+    editingLaborCode = null;
+    laborCodeInput.value = "";
+    laborNameInput.value = "";
+    $("mae-lab-cancel").style.display = "none";
+    laborStatus.textContent = "";
+  };
 
   $("mae-cic-xls").onchange = async e => {
     const file = e.target.files?.[0];
@@ -3017,8 +3161,21 @@ function rebuildIndexes() {
   S.laboresMap = new Map();
   (S.labores || []).forEach(l => {
     const n = normK(l.nombre);
-    if (n) S.laboresMap.set(n, String(l.codigo || "").trim());
+    if (n) S.laboresMap.set(n, String(l.codigo || l.código || "").trim());
   });
+}
+
+function normalizeLaborList(raw) {
+  const entries = Array.isArray(raw) ? raw : [];
+  const labores = new Map();
+  entries.forEach(item => {
+    if (!item || typeof item !== "object") return;
+    const codigo = String(item.codigo || item.código || "").trim();
+    const nombre = String(item.nombre || "").replace(/\s+/g, " ").trim().toUpperCase();
+    if (!codigo || !nombre || codigo.length > 20 || nombre.length > 150) return;
+    labores.set(nombre, { codigo, nombre });
+  });
+  return [...labores.values()];
 }
 
 function normalizePersonalList(raw) {
@@ -3182,7 +3339,7 @@ async function syncThirdPlaneDatabases() {
     S.personal = normalizePersonalList(rInit.personal);
     store.set(CK.PERS, S.personal);
   }
-  if (Array.isArray(rInit.labores)) { S.labores = rInit.labores; store.set(CK.LAB, S.labores); }
+  if (Array.isArray(rInit.labores)) { S.labores = normalizeLaborList(rInit.labores); store.set(CK.LAB, S.labores); }
   if (Array.isArray(rInit.zonasFundos)) { S.zonasFundos = rInit.zonasFundos; store.set(CK.ZF, S.zonasFundos); }
   if (Array.isArray(rInit.ciclos)) { S.M.ciclos = rInit.ciclos; store.set(CK.MAE + "ciclos", S.M.ciclos); }
   if (Array.isArray(rInit.formatos)) { S.M.formatos = rInit.formatos; store.set(CK.MAE + "formatos", S.M.formatos); }
@@ -3212,7 +3369,10 @@ function launchMasterSyncImmediate(uidSnap) {
   if (getUserKey() !== uidSnap) return;
   if (S.dash && S.dash.timer) { clearInterval(S.dash.timer); S.dash.timer = null; }
   setTimeout(() => {
-    if (getUserKey() === uidSnap) syncThirdPlaneDatabases();
+    if (getUserKey() === uidSnap) {
+      flushPendingReports();
+      syncThirdPlaneDatabases();
+    }
   }, 150);
   S.dash.timer = setInterval(() => {
     if (getUserKey() !== uidSnap || !getToken()) {
@@ -3220,10 +3380,12 @@ function launchMasterSyncImmediate(uidSnap) {
       S.dash.timer = null;
       return;
     }
+    flushPendingReports();
+    syncThirdPlaneDatabases();
     if (S.activeTab === "dashboard" && canDash()) {
       renderDashboard(S.token, true, true);
     }
-  }, 60000);
+  }, 20000);
 }
 
 function applyUser(u) {
@@ -3883,9 +4045,10 @@ function renderEditarAdmin(tk) {
   const saveSingleRecord = async (rec, uKey, btnEl) => {
     if (btnEl) { btnEl.disabled = true; btnEl.textContent = "Subiendo..."; }
     let ok = false;
+    let savePayload = null;
     if (ed.mod === "tareos") {
       const clean = (rec.filas || []).filter(f => normDni(f.dni)).map(f => evalFilaTareoContrato({ ...f }));
-      const r = await api({
+      savePayload = {
         accion: "guardarTareo",
         usuarioId: rec.usuarioId,
         usuario: rec.usuario,
@@ -3894,13 +4057,14 @@ function renderEditarAdmin(tk) {
         fundo: rec.fundo || "TODOS",
         fecha: ed.fecha,
         filas: clean
-      });
+      };
+      const r = await api(savePayload);
       ok = Boolean(r && r.ok);
       rec.filas = clean;
       if (rec.pin) store.set(`${CK.TAR}${S.demo ? "demo" : "live"}_${ed.fecha}_${rec.pin}`, { filas: clean, estado: "GUARDADO", dirty: false, ts: Date.now() });
     } else if (ed.mod === "asistencia") {
       const clean = (rec.filas || []).filter(f => totAsis(f) > 0 || String(f.supervisor || "").trim());
-      const r = await api({
+      savePayload = {
         accion: "guardarAsistencia",
         usuarioId: rec.usuarioId,
         usuario: rec.usuario,
@@ -3909,7 +4073,8 @@ function renderEditarAdmin(tk) {
         fundo: rec.fundo || "TODOS",
         fecha: ed.fecha,
         filas: clean
-      });
+      };
+      const r = await api(savePayload);
       ok = Boolean(r && r.ok);
       rec.filas = clean;
       if (rec.pin) store.set(`${CK.ASI}${S.demo ? "demo" : "live"}_${ed.fecha}_${rec.pin}`, { filas: clean, estado: "GUARDADO", dirty: false, ts: Date.now() });
@@ -3920,7 +4085,7 @@ function renderEditarAdmin(tk) {
         const frecVal = getFrecuenciaVal(f);
         return { ...f, frecuencia: frecVal, diasReingreso: frecVal, fecha: ed.fecha, tipoActividad: "Cosecha", sem: isoWeek(ed.fecha), kgHa: Math.round(c.kgHa * 100) / 100, kilos: Math.round(c.kilos * 100) / 100, prom: Math.round(c.prom * 100) / 100, jnHa: Math.round(c.jnHa * 100) / 100, hraNet: c.hraNet };
       }).filter(f => toNum(f.ha) > 0 || toNum(f.jornales) > 0 || toNum(f.kilos) > 0);
-      const r = await api({
+      savePayload = {
         accion: "guardarReporte",
         usuarioId: rec.usuarioId,
         usuario: rec.usuario,
@@ -3930,13 +4095,21 @@ function renderEditarAdmin(tk) {
         tipo: tp,
         fecha: ed.fecha,
         filas: clean
-      });
+      };
+      const r = await api(savePayload);
       ok = Boolean(r && r.ok);
       rec.filas = clean;
       if (rec.pin) store.set(`${CK.REPD}${S.demo ? "demo" : "live"}_${tp}_${ed.fecha}_${rec.pin}`, { filas: clean, estado: "GUARDADO", dirty: false, ts: Date.now() });
     }
-    rec.hasCloud = true;
-    delete ed.repDirty[uKey];
+    if (ok) {
+      rec.hasCloud = true;
+      delete ed.repDirty[uKey];
+      removePendingReport(savePayload);
+    } else if (savePayload) {
+      rec.hasCloud = false;
+      ed.repDirty[uKey] = true;
+      queuePendingReport(savePayload);
+    }
     if (btnEl) { btnEl.disabled = false; btnEl.textContent = "Actualizar Drive"; }
     paintRecords();
     toast(ok ? `Registro de ${rec.usuario} actualizado en el servidor` : "Actualizado localmente");

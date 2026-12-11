@@ -108,6 +108,13 @@ public class OperacionService {
         return tareoRepo.save(tareo);
     }
 
+    @Transactional
+    public void eliminarTareo(Usuario u, LocalDate fecha, Long targetUsuarioId) {
+        validarPermisoEscritura(u, "tareo", fecha);
+        Long dueñoId = ("admin".equalsIgnoreCase(u.getRol()) && targetUsuarioId != null) ? targetUsuarioId : u.getId();
+        tareoRepo.findByFechaAndUsuarioId(fecha, dueñoId).ifPresent(tareoRepo::delete);
+    }
+
     // ==================== 2. ASISTENCIA ====================
 
     public Optional<Asistencia> obtenerAsistencia(LocalDate fecha, Long usuarioId) {
@@ -159,6 +166,13 @@ public class OperacionService {
         return asistenciaRepo.save(asistencia);
     }
 
+    @Transactional
+    public void eliminarAsistencia(Usuario u, LocalDate fecha, Long targetUsuarioId) {
+        validarPermisoEscritura(u, "asistencia", fecha);
+        Long dueñoId = ("admin".equalsIgnoreCase(u.getRol()) && targetUsuarioId != null) ? targetUsuarioId : u.getId();
+        asistenciaRepo.findByFechaAndUsuarioId(fecha, dueñoId).ifPresent(asistenciaRepo::delete);
+    }
+
     // ==================== 3. ALMUERZOS ====================
 
     public List<AlmuerzoDiario> obtenerAlmuerzos(LocalDate fecha, Usuario u) {
@@ -184,6 +198,13 @@ public class OperacionService {
                     .build());
         }
         return almuerzoRepo.saveAll(nuevos);
+    }
+
+    @Transactional
+    public void eliminarAlmuerzos(Usuario u, LocalDate fecha, Long targetUsuarioId) {
+        validarPermisoEscritura(u, "almuerzos", fecha);
+        Long dueñoId = ("admin".equalsIgnoreCase(u.getRol()) && targetUsuarioId != null) ? targetUsuarioId : u.getId();
+        almuerzoRepo.deleteByFechaAndUsuarioId(fecha, dueñoId);
     }
 
     // ==================== 4. REPORTES COSECHA (AJUSTE / PROYECCION / KG_FINAL)
@@ -273,6 +294,14 @@ public class OperacionService {
         }
 
         return reporteRepo.save(rep);
+    }
+
+    @Transactional
+    public void eliminarReporte(Usuario u, String tipo, LocalDate fecha, Long targetUsuarioId) {
+        String t = validarTipoReporte(tipo);
+        validarPermisoEscritura(u, t, fecha);
+        Long dueñoId = ("admin".equalsIgnoreCase(u.getRol()) && targetUsuarioId != null) ? targetUsuarioId : u.getId();
+        reporteRepo.findByTipoAndFechaAndUsuarioId(t, fecha, dueñoId).ifPresent(reporteRepo::delete);
     }
 
     // ==================== UTILIDADES ====================

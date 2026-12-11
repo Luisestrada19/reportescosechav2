@@ -30,7 +30,7 @@ public class SecurityConfig {
         if (!allowedOrigin.isBlank()) {
             configuration.setAllowedOrigins(List.of(allowedOrigin));
         }
-        configuration.setAllowedMethods(List.of("GET", "POST", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Content-Type", "Authorization"));
         configuration.setAllowCredentials(true);
 

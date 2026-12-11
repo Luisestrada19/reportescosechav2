@@ -51,6 +51,26 @@ public class MaestroController {
         return ResponseEntity.ok(Map.of("ok", true, "total", lista.size()));
     }
 
+    @PostMapping("/labores/registro")
+    public ResponseEntity<?> crearLabor(@RequestBody MaestroLabor labor, Authentication auth) {
+        validarAdmin(auth);
+        return ResponseEntity.ok(maestroService.guardarLabor(labor));
+    }
+
+    @PutMapping("/labores/registro/{codigo}")
+    public ResponseEntity<?> actualizarLabor(@PathVariable String codigo,
+            @RequestBody MaestroLabor labor, Authentication auth) {
+        validarAdmin(auth);
+        return ResponseEntity.ok(maestroService.actualizarLabor(codigo, labor));
+    }
+
+    @DeleteMapping("/labores/registro/{codigo}")
+    public ResponseEntity<?> eliminarLabor(@PathVariable String codigo, Authentication auth) {
+        validarAdmin(auth);
+        maestroService.eliminarLabor(codigo);
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
     @PostMapping("/ciclos")
     public ResponseEntity<?> guardarCiclos(@RequestBody List<MaestroCiclo> lista, Authentication auth) {
         validarAdmin(auth);
